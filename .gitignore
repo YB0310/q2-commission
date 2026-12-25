@@ -1,0 +1,15 @@
+# 构建产物与缓存
+代码/后端/target/
+*.class
+*.jar
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# 原始业务数据（严禁入库/公开）
+*.xlsx
+*.xls
+*.csv
+!代码/后端/样例数据/*.xlsx
