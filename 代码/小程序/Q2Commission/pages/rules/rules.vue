@@ -10,7 +10,7 @@
     <view v-if="!rules.length" class="empty">暂无规则数据（离线演示模式）</view>
 
     <view class="title" style="margin-top:30rpx">操作日志（{{ logs.length }} 条）</view>
-    <view v-for="(l, i) in logs" :key="'l'+i" class="row">
+    <view v-for="(l, i) in logs" :key="i" class="row">
       <view class="row-head"><text class="ver">{{ l.action || l.operation || '操作' }}</text><text class="state">{{ l.result || 'OK' }}</text></view>
       <view class="line">{{ l.username || l.operator || '-' }} · {{ l.detail || l.target || '' }}</view>
       <view class="line">{{ l.created_at || l.op_time || '' }}</view>
