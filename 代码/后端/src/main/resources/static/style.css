@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Microsoft YaHei", -apple-system, sans-serif; background: #f2f5fa; color: #1f2937; }
+.hidden { display: none !important; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+header { background: linear-gradient(120deg, #1652f0, #38bdf8); color: #fff; padding: 14px 0; }
+.bar { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+#who { font-size: 12px; opacity: .9; margin-left: 10px; }
+.tabs { display: flex; gap: 8px; margin-top: 14px; }
+.tabs button { background: #fff; border: 1px solid #d8e2f2; border-radius: 8px 8px 0 0; padding: 10px 16px; cursor: pointer; color: #475569; font-size: 14px; font-family: inherit; }
+.tabs button.active { background: #1652f0; color: #fff; border-color: #1652f0; }
+main { padding: 16px 0 40px; }
+.panel { background: #fff; border-radius: 0 12px 12px 12px; padding: 20px; box-shadow: 0 2px 12px rgba(15,40,90,.06); }
+h2 { font-size: 17px; margin: 0 0 14px; }
+h3 { font-size: 14px; margin: 18px 0 10px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.panel-head h2, .panel-head h3 { margin: 0; }
+button { border: 0; border-radius: 8px; padding: 10px 16px; font-size: 14px; cursor: pointer; font-family: inherit; }
+.primary { background: #1652f0; color: #fff; }
+.primary:hover { background: #1043cc; }
+.ghost { background: #e8f0ff; color: #1652f0; }
+.ghost:hover { background: #d7e5ff; }
+.small { padding: 7px 12px; font-size: 13px; }
+input, select { border: 1px solid #d5dfee; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; }
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(130deg, #1652f0, #38bdf8); }
+.login-card { width: 440px; background: #fff; border-radius: 16px; padding: 32px; box-shadow: 0 16px 40px rgba(0,0,0,.15); }
+.login-card h1 { font-size: 22px; margin: 0; }
+.login-card p { color: #64748b; font-size: 13px; margin: 6px 0 22px; }
+.login-card label { display: block; font-size: 13px; margin-bottom: 12px; }
+.login-card label input { display: block; width: 100%; margin-top: 5px; }
+.login-card > button { width: 100%; margin-top: 6px; }
+.demo { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e8eef8; font-size: 12px; color: #64748b; }
+.demo button { display: inline-block; margin: 6px 4px 0 0; padding: 6px 10px; background: #f1f5ff; color: #1652f0; font-size: 12px; }
+.err, .msg { color: #dc2626; font-size: 13px; margin-left: 10px; }
+.status { color: #64748b; font-size: 13px; }
+.import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.drop { border: 2px dashed #c7d7f5; border-radius: 12px; padding: 24px; text-align: center; cursor: pointer; background: #fbfdff; }
+.drop:hover, .drop.over { border-color: #1652f0; background: #eef4ff; }
+.drop b { display: block; font-size: 15px; }
+.drop span, .drop small { display: block; color: #94a3b8; font-size: 12px; margin-top: 6px; }
+.mapping { background: #f6f9ff; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-bottom: 10px; }
+.table-wrap { overflow: auto; max-height: 380px; border: 1px solid #e8eef8; border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 9px 10px; border-bottom: 1px solid #eef2f8; text-align: left; white-space: nowrap; }
+th { background: #f6f9ff; position: sticky; top: 0; color: #475569; }
+.bad { color: #dc2626; font-weight: 600; }
+.good { color: #16a34a; }
+.actions { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+.form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.form-grid label { font-size: 12px; color: #475569; }
+.form-grid input, .form-grid select { display: block; width: 100%; margin-top: 4px; }
+.rule-card { border: 1px solid #e8eef8; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
+.rule-card b { color: #1652f0; }
+@media (max-width: 900px) { .import-grid, .form-grid { grid-template-columns: 1fr; } }

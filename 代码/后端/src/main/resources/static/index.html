@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>乡镇负责人计提测算系统</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="login" class="login-wrap">
+    <div class="login-card">
+      <h1>乡镇负责人计提测算系统</h1>
+      <p>拖入即解析 · 上传即计算 · 规则配置化</p>
+      <label>用户名 <input id="u" value="city"></label>
+      <label>密码 <input id="p" type="password" value="123456"></label>
+      <button id="btnLogin" class="primary">登录</button>
+      <div class="demo">
+        <b>演示账号（密码均为 123456）：</b>
+        <button onclick="quickLogin('branch1')">分公司用户 branch1</button>
+        <button onclick="quickLogin('city')">市公司管理员 city</button>
+        <button onclick="quickLogin('admin')">系统管理员 admin</button>
+      </div>
+      <div id="loginMsg" class="err"></div>
+    </div>
+  </div>
+
+  <div id="main" class="hidden">
+    <header>
+      <div class="wrap bar">
+        <div><b>乡镇负责人计提测算系统</b> <span id="who"></span></div>
+        <div>
+          <span id="periodBox">默认期间 <input id="period" value="2026-08" style="width:100px"></span>
+          <button id="btnLogout" class="ghost small">退出</button>
+        </div>
+      </div>
+    </header>
+    <nav class="wrap tabs">
+      <button data-tab="import" class="active">拖入导入与测算</button>
+      <button data-tab="result">计提结果</button>
+      <button data-tab="targets">目标 / 完成值</button>
+      <button data-tab="rules">规则配置</button>
+      <button data-tab="logs">操作日志</button>
+    </nav>
+    <main class="wrap">
+      <section id="tab-import" class="panel">
+        <h2>拖入 Excel / CSV（自动识别表头、预览校验、上传即测算）</h2>
+        <div class="import-grid">
+          <div id="dropTarget" class="drop" data-type="TARGET">
+            <b>目标文件（分公司用户）</b><span>拖入或点击选择 .xlsx / .csv</span><small>列：分公司/乡镇、目标值、期间(可选)</small>
+            <input type="file" accept=".xlsx,.xls,.csv" hidden>
+          </div>
+          <div id="dropActual" class="drop" data-type="ACTUAL">
+            <b>完成值文件（市公司管理员）</b><span>拖入或点击选择 .xlsx / .csv</span><small>列：分公司/乡镇、完成值、期间(可选)</small>
+            <input type="file" accept=".xlsx,.xls,.csv" hidden>
+          </div>
+        </div>
+        <div id="preview" class="preview hidden">
+          <div class="panel-head">
+            <h3 id="previewTitle">解析预览</h3>
+            <span id="previewMeta" class="status"></span>
+          </div>
+          <div id="mapping" class="mapping"></div>
+          <div class="table-wrap"><table id="previewTable"></table></div>
+          <div class="actions">
+            <button id="btnConfirm" class="primary">确认导入并自动测算</button>
+            <button id="btnCancel" class="ghost">取消</button>
+            <span id="importMsg" class="msg"></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-result" class="panel hidden">
+        <div class="panel-head">
+          <h2>计提结果</h2>
+          <div><button id="btnRecalc" class="primary small">按当前规则重算</button></div>
+        </div>
+        <div class="table-wrap"><table id="resultTable"></table></div>
+        <div id="resultMsg" class="msg"></div>
+      </section>
+
+      <section id="tab-targets" class="panel hidden">
+        <h2>目标与完成值</h2>
+        <h3>目标</h3>
+        <div class="table-wrap"><table id="targetTable"></table></div>
+        <h3>完成值</h3>
+        <div class="table-wrap"><table id="actualTable"></table></div>
+      </section>
+
+      <section id="tab-rules" class="panel hidden">
+        <div class="panel-head"><h2>规则版本配置（改规则后重算即生效）</h2></div>
+        <div id="ruleList"></div>
+        <h3>新增规则版本</h3>
+        <div class="form-grid">
+          <label>版本名称 <input id="rName" placeholder="如 2026年度计提规则v2"></label>
+          <label>生效起 <input id="rFrom" value="2026-01"></label>
+          <label>生效止 <input id="rTo" value="2026-12"></label>
+          <label>模式 <select id="rMode"><option value="EXCESS">超额累进</option><option value="FULL">全额比例</option></select></label>
+          <label>封顶(元) <input id="rCap" value="500000"></label>
+          <label>保底(元) <input id="rFloor" value="0"></label>
+          <label>否决阈值 <input id="rVeto" value="0.6"></label>
+          <label>阶梯(JSON) <input id="rLadders" style="width:420px" value='[{"lowerBound":0,"upperBound":80,"rate":0},{"lowerBound":80,"upperBound":100,"rate":0.02},{"lowerBound":100,"upperBound":120,"rate":0.035},{"lowerBound":120,"upperBound":999999,"rate":0.05}]'></label>
+        </div>
+        <button id="btnAddRule" class="primary">保存规则版本</button>
+        <span id="ruleMsg" class="msg"></span>
+      </section>
+
+      <section id="tab-logs" class="panel hidden">
+        <div class="panel-head"><h2>操作与越权审计日志</h2><button id="btnRefreshLogs" class="ghost small">刷新</button></div>
+        <div class="table-wrap"><table id="logTable"></table></div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
