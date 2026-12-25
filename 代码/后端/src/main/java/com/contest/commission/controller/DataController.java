@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -70,6 +71,43 @@ public class DataController {
                                        @RequestParam(value = "period", required = false) String period) {
         AuthContext.User u = AuthContext.current();
         return ApiResult.ok(excelImport.preview(file, importType, period, u.orgName, u.role), "解析完成");
+    }
+
+    /**
+     * 一步式上传：解析预览 + 校验 + 入库 + 自动测算。
+     * 四端（Web / 小程序 / H5 / Android）统一走此接口，避免预览结果只存在前端内存、
+     * 刷新或跨端后丢失导致「上传后拿不到数据」。
+     */
+    @PostMapping("/import/upload")
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> upload(@RequestParam("file") MultipartFile file,
+                                      @RequestParam("importType") String importType,
+                                      @RequestParam(value = "period", required = false) String period) {
+        AuthContext.User u = AuthContext.current();
+        Map<String, Object> preview = excelImport.preview(file, importType, period, u.orgName, u.role);
+        Map<String, Object> imported = service.confirmImport(importType,
+                String.valueOf(preview.get("fileName")),
+                String.valueOf(preview.get("defaultPeriod")),
+                (List<Map<String, Object>>) preview.get("rows"));
+        int ok = ((Number) imported.get("successCount")).intValue();
+        int fail = ((Number) imported.get("failCount")).intValue();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("fileName", preview.get("fileName"));
+        out.put("importType", importType);
+        out.put("period", preview.get("defaultPeriod"));
+        out.put("headerMapping", preview.get("headerMapping"));
+        out.put("rows", preview.get("rows"));
+        out.put("totalRows", preview.get("totalRows"));
+        out.put("errorRows", preview.get("errorRows"));
+        out.put("successCount", ok);
+        out.put("failCount", fail);
+        out.put("batchNo", imported.get("batchNo"));
+        out.put("recalculated", imported.get("recalculated"));
+        out.put("periods", imported.get("periods"));
+        String msg = ok == 0
+                ? "上传完成但没有有效数据入库（校验失败 " + fail + " 行），请检查表头与数值"
+                : "上传成功 " + ok + " 行、失败 " + fail + " 行，已自动测算";
+        return ApiResult.ok(out, msg);
     }
 
     /** 确认预览并入库，自动触发测算 */

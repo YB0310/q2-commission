@@ -54,6 +54,7 @@ function switchTab(name) {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('main .panel').forEach(p => p.classList.add('hidden'));
   $('tab-' + name).classList.remove('hidden');
+  if (name === 'import') loadBatches();
   if (name === 'result') loadResults();
   if (name === 'targets') loadTargets();
   if (name === 'rules') loadRules();
@@ -64,7 +65,10 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => switchT
 // 拖入上传 + 预览
 document.querySelectorAll('.drop').forEach(box => {
   const input = box.querySelector('input');
-  box.onclick = () => input.click();
+  // 修复：input.click() 触发的 click 会冒泡回 box.onclick 造成无限递归，
+  // 导致「点击选择文件」无响应或浏览器卡死。
+  input.onclick = e => e.stopPropagation();
+  box.onclick = e => { if (e.target !== input) input.click(); };
   input.onchange = e => e.target.files[0] && uploadPreview(e.target.files[0], box.dataset.type);
   box.ondragover = e => { e.preventDefault(); box.classList.add('over'); };
   box.ondragleave = () => box.classList.remove('over');
@@ -81,16 +85,17 @@ async function uploadPreview(file, importType) {
   fd.append('period', $('period').value);
   try {
     const d = await api('/api/data/import/preview', { method: 'POST', body: fd });
+    if (!d.rows || !d.rows.length) throw new Error('文件解析后没有数据行，请检查表头与内容');
     PENDING = { importType, fileName: d.fileName, defaultPeriod: d.defaultPeriod, rows: d.rows };
     $('preview').classList.remove('hidden');
     $('previewTitle').textContent = `解析预览 · ${importType === 'TARGET' ? '目标' : '完成值'}`;
     $('previewMeta').textContent = `共 ${d.totalRows} 行，异常 ${d.errorRows} 行`;
-    $('mapping').textContent = '字段映射：' + Object.entries(d.headerMapping).map(([k, v]) => `${k} → ${v}`).join('；');
+    $('mapping').textContent = '字段映射：' + Object.entries(d.headerMapping || {}).map(([k, v]) => `${k} → ${v}`).join('；');
     table($('previewTable'), d.rows, [
       { label: '行号', key: 'rowNo' }, { label: '分公司/乡镇', key: 'orgName' },
       { label: '期间', key: 'period' }, { label: '数值', key: 'value' },
-      { label: '校验结果', get: r => r.errors.length ? r.errors.join('; ') : '通过',
-        cls: r => r.errors.length ? 'bad' : 'good' }
+      { label: '校验结果', get: r => (r.errors || []).length ? (r.errors || []).join('; ') : '通过',
+        cls: r => (r.errors || []).length ? 'bad' : 'good' }
     ]);
     showErr('importMsg', '');
   } catch (e) { showErr('importMsg', e.message); }
@@ -101,10 +106,15 @@ $('btnConfirm').onclick = async () => {
   if (!PENDING) return;
   try {
     const d = await api('/api/data/import/confirm', { method: 'POST', body: PENDING });
-    showErr('importMsg', `导入成功 ${d.successCount} 行、失败 ${d.failCount} 行，自动重算 ${d.recalculated} 条（批次 ${d.batchNo}）`);
-    $('importMsg').style.color = '#16a34a';
+    const msg = `导入成功 ${d.successCount} 行、失败 ${d.failCount} 行，自动重算 ${d.recalculated} 条（批次 ${d.batchNo}）`;
+    showErr('importMsg', msg);
+    showErr('resultMsg', msg);
+    $('importMsg').style.color = d.successCount ? '#16a34a' : '#dc2626';
     PENDING = null; $('preview').classList.add('hidden');
+    // 上传后立即刷新全部只读数据，避免停留在导入页误以为「没有拿到数据」
     loadResults();
+    loadTargets();
+    loadBatches();
   } catch (e) { showErr('importMsg', e.message); $('importMsg').style.color = '#dc2626'; }
 };
 
@@ -131,8 +141,20 @@ $('btnRecalc').onclick = async () => {
   } catch (e) { showErr('resultMsg', e.message); $('resultMsg').style.color = '#dc2626'; }
 };
 
+async function loadBatches() {
+  try {
+    const rows = await api('/api/data/batches');
+    $('batchList').textContent = (rows && rows.length)
+      ? '最近导入批次：' + rows.slice(0, 3).map(b =>
+          `${b.batch_no}（${b.import_type} 成功 ${b.success_count} 行 / 失败 ${b.fail_count} 行）`).join('；')
+      : '暂无导入批次，拖入文件后这里会显示入库结果';
+  } catch (e) { $('batchList').textContent = '批次信息加载失败：' + e.message; }
+}
+
 async function loadTargets() {
-  const [t, a] = await Promise.all([api('/api/data/targets'), api('/api/data/actuals')]);
+  let t, a;
+  try { [t, a] = await Promise.all([api('/api/data/targets'), api('/api/data/actuals')]); }
+  catch (e) { showErr('resultMsg', e.message); return; }
   table($('targetTable'), t, [
     { label: '期间', key: 'period' }, { label: '分公司', key: 'org_name' },
     { label: '目标值(万)', key: 'target_value' }, { label: '负责人', key: 'manager_name' },

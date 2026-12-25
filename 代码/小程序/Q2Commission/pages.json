@@ -11,6 +11,10 @@
     {
       "path": "pages/rules/rules",
       "style": { "navigationBarTitleText": "规则与操作日志" }
+    },
+    {
+      "path": "pages/webview/webview",
+      "style": { "navigationBarTitleText": "导入数据" }
     }
   ],
   "globalStyle": {
