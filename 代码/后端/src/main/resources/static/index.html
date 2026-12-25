@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>乡镇负责人计提测算系统</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -9,7 +10,7 @@
   <div id="login" class="login-wrap">
     <div class="login-card">
       <h1>乡镇负责人计提测算系统</h1>
-      <p>拖入即解析 · 上传即计算 · 规则配置化</p>
+      <p>拖入即解析 · 上传即计算 · 规则配置化 · 结果可视化</p>
       <label>用户名 <input id="u" value="city"></label>
       <label>密码 <input id="p" type="password" value="123456"></label>
       <button id="btnLogin" class="primary">登录</button>
@@ -26,7 +27,7 @@
   <div id="main" class="hidden">
     <header>
       <div class="wrap bar">
-        <div><b>乡镇负责人计提测算系统</b> <span id="who"></span></div>
+        <div class="brand"><span class="brand-mark">计</span><b>乡镇负责人计提测算系统</b> <span id="who"></span></div>
         <div>
           <span id="periodBox">默认期间 <input id="period" value="2026-08" style="width:100px"></span>
           <button id="btnLogout" class="ghost small">退出</button>
@@ -43,6 +44,7 @@
     <main class="wrap">
       <section id="tab-import" class="panel">
         <h2>拖入 Excel / CSV（自动识别表头、预览校验、上传即测算）</h2>
+        <div class="section-hint">目标文件由分公司用户 / 系统管理员录入，完成值由市公司管理员统一导入；确认后自动按当期规则测算。</div>
         <div class="import-grid">
           <div id="dropTarget" class="drop" data-type="TARGET">
             <b>目标文件（分公司用户）</b><span>拖入或点击选择 .xlsx / .csv</span><small>列：分公司/乡镇、目标值、期间(可选)</small>
@@ -77,15 +79,48 @@
 
       <section id="tab-result" class="panel hidden">
         <div class="panel-head">
-          <h2>计提结果</h2>
-          <div><button id="btnRecalc" class="primary small">按当前规则重算</button></div>
+          <h2>计提结果 · 数据看板</h2>
+          <div class="filter-bar">
+            <label>期间</label>
+            <select id="resultPeriod"><option value="">全部期间</option></select>
+            <button id="btnRecalc" class="primary small">按当前规则重算</button>
+          </div>
         </div>
+
+        <div class="kpi-grid">
+          <div class="kpi blue"><div class="kpi-label">单位数</div><div class="kpi-value" id="kpiOrgs">0</div><div class="kpi-sub">参与测算的乡镇 / 分公司</div></div>
+          <div class="kpi green"><div class="kpi-label">计提合计</div><div class="kpi-value" id="kpiTotal">0</div><div class="kpi-sub" id="kpiTotalSub">最终计提金额（元）</div></div>
+          <div class="kpi cyan"><div class="kpi-label">平均达成率</div><div class="kpi-value" id="kpiRate">0%</div><div class="kpi-sub" id="kpiRateSub">按单位算术平均</div></div>
+          <div class="kpi red"><div class="kpi-label">否决项</div><div class="kpi-value" id="kpiVeto">0</div><div class="kpi-sub">低于否决阈值，计提归零</div></div>
+          <div class="kpi orange"><div class="kpi-label">封顶 / 保底</div><div class="kpi-value" id="kpiAdjust">0</div><div class="kpi-sub">触发 CAP / FLOOR 调整</div></div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="chart-card full">
+            <div class="chart-title">目标 vs 完成 与达成率</div>
+            <div class="chart-sub">柱状为金额（万元），折线为达成率（%），按单位对比</div>
+            <div id="chartCompare" class="chart tall"></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">最终计提金额排行</div>
+            <div class="chart-sub">按最终计提降序，否决项显示为 0</div>
+            <div id="chartRank" class="chart"></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">调整标记分布</div>
+            <div class="chart-sub">正常 / 否决 / 封顶 / 保底 占比</div>
+            <div id="chartFlags" class="chart"></div>
+          </div>
+        </div>
+
+        <h3>计提结果明细</h3>
         <div class="table-wrap"><table id="resultTable"></table></div>
         <div id="resultMsg" class="msg"></div>
       </section>
 
       <section id="tab-targets" class="panel hidden">
         <h2>目标与完成值</h2>
+        <div class="section-hint">用于核对「上传的数据确实入库」；若这里没有新行，说明导入未成功，请回导入页看预览校验结果与批次回执。</div>
         <h3>目标</h3>
         <div class="table-wrap"><table id="targetTable"></table></div>
         <h3>完成值</h3>
@@ -94,6 +129,7 @@
 
       <section id="tab-rules" class="panel hidden">
         <div class="panel-head"><h2>规则版本配置（改规则后重算即生效）</h2></div>
+        <div class="section-hint">计算顺序：达成率 = 完成值 / 目标值 → 计提基数 = 完成值(万) × 10000 → 否决项优先 → 阶梯计提 → 保底 → 封顶。</div>
         <div id="ruleList"></div>
         <h3>新增规则版本</h3>
         <div class="form-grid">
@@ -116,6 +152,7 @@
       </section>
     </main>
   </div>
+  <script src="/static/echarts.min.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

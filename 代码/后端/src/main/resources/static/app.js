@@ -2,6 +2,22 @@
 let TOKEN = '';
 let PENDING = null;
 let USER = null;
+let ALL_RESULTS = [];          // 全量计提结果（用于期间筛选与图表）
+const CHARTS = {};             // ECharts 实例，便于 resize
+
+const FLAG_MAP = {
+  NORMAL: { text: '正常', cls: 'badge-ok', color: '#16a34a' },
+  VETO:   { text: '否决', cls: 'badge-bad', color: '#dc2626' },
+  CAP:    { text: '封顶', cls: 'badge-warn', color: '#f59e0b' },
+  FLOOR:  { text: '保底', cls: 'badge-info', color: '#0891b2' }
+};
+const FLAG_OF = f => FLAG_MAP[f] || { text: f || '-', cls: 'badge-mute', color: '#94a3b8' };
+const NUM = v => Number(v) || 0;
+function fmtAmount(v) {
+  v = NUM(v);
+  return v >= 10000 ? (v / 10000).toFixed(1) + '万' : v.toLocaleString('zh-CN', { maximumFractionDigits: 0 });
+}
+function fmtFull(v) { return NUM(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 }); }
 
 function $(id) { return document.getElementById(id); }
 function showErr(id, msg) { $(id).textContent = msg || ''; }
@@ -36,7 +52,7 @@ function table(el, rows, cols) {
   const body = '<tbody>' + rows.map(r => '<tr>' + cols.map(c => {
     let v = c.get ? c.get(r) : (r[c.key] ?? '');
     if (v === null || v === undefined) v = '';
-    const cls = c.cls ? c.cls(r) : '';
+    const cls = (c.cls ? c.cls(r) : '') + (c.num ? ' num' : '');
     return `<td class="${cls}">${v}</td>`;
   }).join('') + '</tr>').join('') + '</tbody>';
   el.innerHTML = head + body;
@@ -65,7 +81,7 @@ function switchTab(name) {
   document.querySelectorAll('main .panel').forEach(p => p.classList.add('hidden'));
   $('tab-' + name).classList.remove('hidden');
   if (name === 'import') loadBatches();
-  if (name === 'result') loadResults();
+  if (name === 'result') { loadResults(); setTimeout(resizeCharts, 60); }
   if (name === 'targets') loadTargets();
   if (name === 'rules') loadRules();
   if (name === 'logs') loadLogs();
@@ -137,17 +153,126 @@ $('btnConfirm').onclick = async () => {
   }
 };
 
-async function loadResults(period = '') {
+/* ---------------- 计提结果看板：KPI + 离线 ECharts 图表 ---------------- */
+function ensureChart(id) {
+  if (CHARTS[id]) return CHARTS[id];
+  const el = $(id);
+  if (!el || !window.echarts || !el.clientWidth) return null;
+  CHARTS[id] = window.echarts.init(el);
+  return CHARTS[id];
+}
+function resizeCharts() { Object.keys(CHARTS).forEach(k => { try { CHARTS[k].resize(); } catch (e) {} }); }
+window.addEventListener('resize', resizeCharts);
+
+function fillPeriodOptions(rows) {
+  const sel = $('resultPeriod'), cur = sel.value;
+  const periods = [...new Set(rows.map(r => String(r.period || '')))].filter(Boolean).sort().reverse();
+  sel.innerHTML = '<option value="">全部期间</option>' +
+    periods.map(p => `<option value="${p}">${p}</option>`).join('');
+  sel.value = periods.includes(cur) ? cur : '';
+}
+
+function renderKpi(rows) {
+  const total = rows.reduce((s, r) => s + NUM(r.final_commission), 0);
+  const avg = rows.length ? rows.reduce((s, r) => s + NUM(r.achieve_rate), 0) / rows.length : 0;
+  $('kpiOrgs').textContent = rows.length;
+  $('kpiTotal').textContent = fmtAmount(total);
+  $('kpiTotalSub').textContent = '最终计提 ' + fmtFull(total) + ' 元';
+  $('kpiRate').textContent = (avg * 100).toFixed(1) + '%';
+  $('kpiRateSub').textContent = '按 ' + rows.length + ' 个单位算术平均';
+  $('kpiVeto').textContent = rows.filter(r => r.adjust_flag === 'VETO').length;
+  $('kpiAdjust').textContent = rows.filter(r => r.adjust_flag === 'CAP' || r.adjust_flag === 'FLOOR').length;
+}
+
+function renderResultTable(rows) {
+  table($('resultTable'), rows, [
+    { label: '期间', key: 'period' },
+    { label: '分公司 / 乡镇', key: 'org_name' },
+    { label: '目标(万)', num: true, get: r => fmtFull(r.target_value) },
+    { label: '完成(万)', num: true, get: r => fmtFull(r.actual_value) },
+    { label: '达成率', get: r => {
+        const v = NUM(r.achieve_rate) * 100;
+        const c = v < 60 ? 'low' : (v >= 100 ? 'high' : '');
+        return `<div class="rate-cell ${c}"><span>${v.toFixed(1)}%</span>` +
+               `<span class="rate-bar"><i style="width:${Math.min(v, 150) / 1.5}%"></i></span></div>`;
+      } },
+    { label: '阶梯计提(元)', num: true, get: r => fmtFull(r.raw_commission) },
+    { label: '最终计提(元)', num: true, get: r => `<b class="good">${fmtFull(r.final_commission)}</b>` },
+    { label: '调整标记', get: r => { const f = FLAG_OF(r.adjust_flag); return `<span class="badge ${f.cls}">${f.text}</span>`; } },
+    { label: '规则版本', key: 'rule_version' }
+  ]);
+}
+
+function renderCharts(rows) {
+  const c1 = ensureChart('chartCompare'), c2 = ensureChart('chartRank'), c3 = ensureChart('chartFlags');
+  if (!c1 || !c2 || !c3) return;
+  const orgs = rows.map(r => r.org_name);
+  const font = { fontFamily: 'Microsoft YaHei, sans-serif' };
+  const empty = { title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#94a3b8', fontSize: 13 } } };
+
+  // 1) 目标 vs 完成 + 达成率折线（双轴）
+  c1.setOption(rows.length ? {
+    textStyle: font,
+    color: ['#93c5fd', '#2563eb', '#f59e0b'],
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { data: ['目标(万)', '完成(万)', '达成率'], top: 0, textStyle: { fontSize: 11 } },
+    grid: { left: 56, right: 58, top: 36, bottom: orgs.length > 6 ? 70 : 42 },
+    xAxis: { type: 'category', data: orgs,
+      axisLabel: { rotate: orgs.length > 6 ? 32 : 0, fontSize: 10, interval: 0 }, axisTick: { alignWithLabel: true } },
+    yAxis: [
+      { type: 'value', name: '万元', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 }, splitLine: { lineStyle: { color: '#eef2f8' } } },
+      { type: 'value', name: '达成率%', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: '{value}%' }, splitLine: { show: false } }
+    ],
+    series: [
+      { name: '目标(万)', type: 'bar', barMaxWidth: 22, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: rows.map(r => NUM(r.target_value)) },
+      { name: '完成(万)', type: 'bar', barMaxWidth: 22, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: rows.map(r => NUM(r.actual_value)) },
+      { name: '达成率', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 6, lineStyle: { width: 2.5 },
+        data: rows.map(r => +(NUM(r.achieve_rate) * 100).toFixed(1)) }
+    ]
+  } : empty, true);
+
+  // 2) 最终计提金额排行（降序，否决项标红）
+  const sorted = rows.slice().sort((a, b) => NUM(b.final_commission) - NUM(a.final_commission)).reverse();
+  c2.setOption(sorted.length ? {
+    textStyle: font,
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => `${p[0].name}<br/>最终计提：${fmtFull(p[0].value)} 元` },
+    grid: { left: 96, right: 66, top: 12, bottom: 22 },
+    xAxis: { type: 'value', axisLabel: { fontSize: 10, formatter: v => v >= 10000 ? (v / 10000) + '万' : v }, splitLine: { lineStyle: { color: '#eef2f8' } } },
+    yAxis: { type: 'category', data: sorted.map(r => r.org_name), axisLabel: { fontSize: 10.5 } },
+    series: [{ type: 'bar', barMaxWidth: 18,
+      data: sorted.map(r => ({ value: NUM(r.final_commission), itemStyle: { color: FLAG_OF(r.adjust_flag).color, borderRadius: [0, 4, 4, 0] } })),
+      label: { show: true, position: 'right', fontSize: 10, formatter: p => fmtAmount(p.value) } }]
+  } : empty, true);
+
+  // 3) 调整标记分布（环形）
+  const groups = {};
+  rows.forEach(r => { const f = FLAG_OF(r.adjust_flag); groups[f.text] = (groups[f.text] || 0) + 1; });
+  const palette = Object.fromEntries(Object.values(FLAG_MAP).map(f => [f.text, f.color]));
+  c3.setOption(rows.length ? {
+    textStyle: font,
+    tooltip: { trigger: 'item', formatter: '{b}：{c} 个 ({d}%)' },
+    legend: { bottom: 0, textStyle: { fontSize: 11 } },
+    series: [{ type: 'pie', radius: ['42%', '66%'], center: ['50%', '45%'],
+      data: Object.entries(groups).map(([k, v]) => ({ name: k, value: v, itemStyle: { color: palette[k] || '#94a3b8' } })),
+      label: { fontSize: 11, formatter: '{b}\n{c} 个' },
+      emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,.2)' } } }]
+  } : empty, true);
+}
+
+function applyResultView() {
+  const p = $('resultPeriod').value;
+  const rows = p ? ALL_RESULTS.filter(r => String(r.period) === p) : ALL_RESULTS;
+  renderKpi(rows);
+  renderResultTable(rows);
+  if (!$('tab-result').classList.contains('hidden')) renderCharts(rows);
+}
+$('resultPeriod').onchange = applyResultView;
+
+async function loadResults() {
   try {
-    const rows = await api('/api/data/results' + (period ? '?period=' + encodeURIComponent(period) : ''));
-    table($('resultTable'), rows, [
-      { label: '期间', key: 'period' }, { label: '分公司', key: 'org_name' },
-      { label: '目标(万)', key: 'target_value' }, { label: '完成(万)', key: 'actual_value' },
-      { label: '达成率', get: r => (Number(r.achieve_rate) * 100).toFixed(1) + '%' },
-      { label: '阶梯计提(元)', key: 'raw_commission' },
-      { label: '最终计提(元)', key: 'final_commission', cls: () => 'good' },
-      { label: '调整标记', key: 'adjust_flag' }, { label: '规则版本', key: 'rule_version' }
-    ]);
+    ALL_RESULTS = await api('/api/data/results');
+    fillPeriodOptions(ALL_RESULTS);
+    applyResultView();
   } catch (e) { showErr('resultMsg', e.message); }
 }
 
