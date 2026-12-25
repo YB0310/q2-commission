@@ -6,6 +6,16 @@ let USER = null;
 function $(id) { return document.getElementById(id); }
 function showErr(id, msg) { $(id).textContent = msg || ''; }
 
+// 上传状态提示：必须放在预览面板之外（面板默认 hidden），
+// 否则解析失败时错误被隐藏，页面看起来像「点击上传没反应」。
+function showUpload(msg, color) {
+  const el = $('uploadMsg');
+  el.textContent = msg || '';
+  el.style.color = color || '#64748b';
+  el.style.display = msg ? 'block' : 'none';
+  el.style.background = color === '#16a34a' ? '#f0fdf4' : (color === '#dc2626' ? '#fef2f2' : '#f6f9ff');
+}
+
 async function api(path, options = {}) {
   options.headers = Object.assign({ 'X-Token': TOKEN }, options.headers || {});
   if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
@@ -83,6 +93,7 @@ async function uploadPreview(file, importType) {
   fd.append('file', file);
   fd.append('importType', importType);
   fd.append('period', $('period').value);
+  showUpload('正在解析 ' + file.name + ' ...', '#64748b');
   try {
     const d = await api('/api/data/import/preview', { method: 'POST', body: fd });
     if (!d.rows || !d.rows.length) throw new Error('文件解析后没有数据行，请检查表头与内容');
@@ -98,10 +109,14 @@ async function uploadPreview(file, importType) {
         cls: r => (r.errors || []).length ? 'bad' : 'good' }
     ]);
     showErr('importMsg', '');
-  } catch (e) { showErr('importMsg', e.message); }
+    showUpload('解析完成：共 ' + d.totalRows + ' 行，异常 ' + d.errorRows + ' 行。请核对下方预览后点「确认导入并自动测算」。', '#16a34a');
+  } catch (e) {
+    showErr('importMsg', e.message);
+    showUpload('上传失败：' + e.message, '#dc2626');
+  }
 }
 
-$('btnCancel').onclick = () => { PENDING = null; $('preview').classList.add('hidden'); };
+$('btnCancel').onclick = () => { PENDING = null; $('preview').classList.add('hidden'); showUpload('', ''); };
 $('btnConfirm').onclick = async () => {
   if (!PENDING) return;
   try {
@@ -109,13 +124,17 @@ $('btnConfirm').onclick = async () => {
     const msg = `导入成功 ${d.successCount} 行、失败 ${d.failCount} 行，自动重算 ${d.recalculated} 条（批次 ${d.batchNo}）`;
     showErr('importMsg', msg);
     showErr('resultMsg', msg);
+    showUpload(msg, '#16a34a');
     $('importMsg').style.color = d.successCount ? '#16a34a' : '#dc2626';
     PENDING = null; $('preview').classList.add('hidden');
     // 上传后立即刷新全部只读数据，避免停留在导入页误以为「没有拿到数据」
     loadResults();
     loadTargets();
     loadBatches();
-  } catch (e) { showErr('importMsg', e.message); $('importMsg').style.color = '#dc2626'; }
+  } catch (e) {
+    showErr('importMsg', e.message); $('importMsg').style.color = '#dc2626';
+    showUpload('导入失败：' + e.message, '#dc2626');
+  }
 };
 
 async function loadResults(period = '') {
