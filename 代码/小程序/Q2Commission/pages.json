@@ -1,0 +1,23 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": { "navigationBarTitleText": "Q2 计提测算" }
+    },
+    {
+      "path": "pages/login/login",
+      "style": { "navigationBarTitleText": "登录" }
+    },
+    {
+      "path": "pages/rules/rules",
+      "style": { "navigationBarTitleText": "规则与操作日志" }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "Q2 计提测算",
+    "navigationBarBackgroundColor": "#722ED1",
+    "backgroundColor": "#F5F3FA"
+  },
+  "uniIdRouter": {}
+}

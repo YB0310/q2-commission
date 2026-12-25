@@ -8,6 +8,15 @@
 *.iml
 .DS_Store
 
+# 桌面打包产物与 uni-app 编译产物
+代码/桌面/dist/
+代码/桌面/build/
+*.spec
+__pycache__/
+*.py[cod]
+代码/小程序/**/unpackage/
+代码/小程序/**/node_modules/
+
 # 原始业务数据（严禁入库/公开）
 *.xlsx
 *.xls
