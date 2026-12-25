@@ -20,6 +20,10 @@
 
 注意：原始指标是业务量（户/笔），系统规则引擎把数值按「万元」作为计提基数，
       因此这里是演示用的口径映射，不代表真实财务计提金额。
+
+数据安全：本脚本输出含真实网格名与真实业务量，仅用于本地测试，
+      默认写到「本地生成_不入库/」（已在 .gitignore 中排除），严禁提交到公开仓库。
+      可对外公开的脱敏样例请用同目录的「生成脱敏样例.py」生成。
 """
 import os
 import sys
@@ -30,7 +34,7 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, PatternFill
 
 DEFAULT_SRC = r"D:/ContestSubmit/AI开发技能比武竞赛考题/1、网格月度绩效统一考核（12月）1217.xlsx"
-DEFAULT_OUT = r"D:/ContestSubmit/Q2/代码/后端/样例数据"
+DEFAULT_OUT = r"D:/ContestSubmit/Q2/本地生成_不入库"
 PERIOD = "2026-12"  # 12 月考核；规则版本 2026-01~2026-12 生效
 
 # 指标名 -> (Sheet 名, 目标列, 完成列, 名称列, 分公司列)
