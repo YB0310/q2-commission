@@ -20,12 +20,13 @@ Spring Boot 2.7.18 + MySQL 8 + JdbcTemplate + POI，分层清晰（controller / 
 │  ├─ service/  AuthService、ExcelImportService、RuleEngineService、CommissionService
 │  └─ controller/ AuthController、DataController、AdminController
 ├─ src/main/resources/static/   登录、拖入导入、结果、规则配置、日志页面
-├─ 样例数据/                    脱敏 Excel 样例
+├─ 样例数据/                    脱敏 Excel 样例 + 考核表转换后的真实数据导入样例
+├─ 工具/转换考核表为导入文件.py  把竞赛原始考核表转成合规导入文件
 └─ selftest.py                  端到端自检脚本
 ```
 
 ## 快速开始
-面向实际操作与评审演示的完整步骤见 `系统使用说明.md`；环境与构建细则见 `启动说明.md`。演示账号密码均为 `123456`：`branch1`（分公司）、`city`（市公司管理员）、`admin`（系统管理员）。
+面向实际操作与评审演示的完整步骤见 `系统使用说明.md`；用竞赛原始考核表做真实数据测试见 `考核表测试运用说明.md`；环境与构建细则见 `启动说明.md`。演示账号密码均为 `123456`：`branch1`（分公司）、`city`（市公司管理员）、`admin`（系统管理员）。
 
 ## 数据安全
 仓库仅含脱敏样例与演示账号，不含原始业务数据。
